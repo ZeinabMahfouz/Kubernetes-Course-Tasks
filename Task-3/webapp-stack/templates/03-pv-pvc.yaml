@@ -1,0 +1,39 @@
+# PersistentVolume: cluster-wide (no namespace)
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mysql-pv
+  labels:
+    app: mysql
+spec:
+  capacity:
+    storage: {{ .Values.storage.pv.size }}
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: {{ .Values.storage.storageClassName }}
+  hostPath:
+    path: {{ .Values.storage.pv.hostPath }}
+    type: DirectoryOrCreate
+  nodeAffinity:                     # hostPath lives on ONE node -> pin it there
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - {{ .Values.storage.pv.node }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.storage.storageClassName }}
+  volumeName: mysql-pv
+  resources:
+    requests:
+      storage: {{ .Values.storage.pvc.size }}

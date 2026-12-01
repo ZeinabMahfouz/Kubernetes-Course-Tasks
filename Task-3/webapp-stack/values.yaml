@@ -1,0 +1,46 @@
+# Default values for the webapp-stack chart.
+# Change any of them at install/upgrade time, e.g.:
+#   helm upgrade webapp ./webapp-stack -n webapp-stack --set app.replicaCount=3
+
+app:
+  replicaCount: 2
+  image:
+    repository: webapp-api
+    tag: task3
+    pullPolicy: IfNotPresent
+  title: "hello in MLOPS MENA COMMUNITY"
+  env: "dev"
+
+mysql:
+  database: webapp
+  port: "3306"
+  auth:
+    rootPassword: rootpass123
+    user: webapp
+    password: webapp123
+    replicationUser: repl
+    replicationPassword: repl123
+  write:
+    replicaCount: 1
+    image:
+      repository: webapp-mysql
+      tag: task3
+      pullPolicy: IfNotPresent
+  read:
+    replicaCount: 2
+    image:
+      repository: webapp-mysql
+      tag: task3
+      pullPolicy: IfNotPresent
+
+storage:
+  pv:
+    size: 2Gi
+    hostPath: /data/webapp-mysql
+    node: minikube-m02      # hostPath lives on this node; all MySQL Pods are scheduled here
+  pvc:
+    size: 2Gi
+  storageClassName: manual
+
+ingress:
+  className: nginx

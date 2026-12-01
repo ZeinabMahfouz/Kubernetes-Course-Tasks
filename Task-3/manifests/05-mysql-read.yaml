@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-read
+  namespace: webapp-stack
+  labels:
+    app: mysql
+    role: read
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mysql
+      role: read
+  template:
+    metadata:
+      labels:
+        app: mysql
+        role: read
+    spec:
+      containers:
+        - name: mysql
+          image: webapp-mysql:task3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_ROLE
+              value: replica
+            - name: MYSQL_SOURCE_HOST         # find the write server by its Service name
+              value: mysql-write
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: root-password
+            - name: MYSQL_REPL_USER
+              value: repl
+            - name: MYSQL_REPL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: replication-password
+            # Downward API: values the Pod learns about ITSELF
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name    # e.g. mysql-read-7d9f-abcde
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP     # used to build a unique MySQL server_id
+            # No APP_DB_*: replicas copy the database and users from the write server
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+              subPathExpr: read/$(POD_NAME)   # one folder per Pod: read/<pod-name>
+          startupProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+      volumes:
+        - name: mysql-data
+          persistentVolumeClaim:
+            claimName: mysql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-read
+  namespace: webapp-stack
+  labels:
+    app: mysql
+    role: read
+spec:
+  type: ClusterIP
+  selector:
+    app: mysql
+    role: read                                # reads are spread over the 2 read servers
+  ports:
+    - port: 3306
+      targetPort: 3306

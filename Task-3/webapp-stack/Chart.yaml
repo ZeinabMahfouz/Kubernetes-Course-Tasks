@@ -1,0 +1,6 @@
+apiVersion: v2
+name: webapp-stack
+description: FastAPI app + MySQL (1 write server, 2 read replicas) with PV/PVC, NetworkPolicy and Ingress
+type: application
+version: 0.1.0        # version of the chart itself
+appVersion: "task3"   # version of the app it deploys

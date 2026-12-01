@@ -1,0 +1,44 @@
+# Role: what dev-user may do INSIDE the namespace webapp-stack
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: webapp-developer
+  namespace: webapp-stack
+rules:
+  # Core objects (apiGroup ""). Secrets are needed because Helm saves each release as a Secret.
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps", "secrets", "persistentvolumeclaims"]
+    verbs: ["*"]                     # all actions
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["*"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies", "ingresses"]
+    verbs: ["*"]
+  # Read logs
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  # kubectl exec / attach / port-forward
+  - apiGroups: [""]
+    resources: ["pods/exec", "pods/attach", "pods/portforward"]
+    verbs: ["get", "create"]
+  # Read-only: events and endpoints (for troubleshooting)
+  - apiGroups: [""]
+    resources: ["events", "endpoints"]
+    verbs: ["get", "list", "watch"]
+---
+# RoleBinding: give the Role to the user dev-user
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: webapp-developer-binding
+  namespace: webapp-stack
+subjects:
+  - kind: User
+    name: dev-user                   # = the CN in the certificate
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: webapp-developer
+  apiGroup: rbac.authorization.k8s.io

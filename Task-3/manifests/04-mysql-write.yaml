@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-write                     # NEW name
+  namespace: webapp-stack
+  labels:
+    app: mysql
+    role: write                         # NEW
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate                      # never 2 servers on the same data folder
+  selector:
+    matchLabels:
+      app: mysql
+      role: write                       # NEW
+  template:
+    metadata:
+      labels:
+        app: mysql
+        role: write                     # NEW
+    spec:
+      containers:
+        - name: mysql
+          image: webapp-mysql:task3     # NEW tag
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_ROLE          # NEW: this is the write server
+              value: source
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: root-password
+            - name: APP_DB_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: webapp-config
+                  key: MYSQL_DATABASE
+            - name: APP_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: app-user
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: app-password
+            - name: MYSQL_REPL_USER     # NEW: user the replicas log in with
+              value: repl
+            - name: MYSQL_REPL_PASSWORD # NEW
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: replication-password
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+              subPath: write            # NEW: only the folder write/ of the volume
+          startupProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "127.0.0.1"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+      volumes:
+        - name: mysql-data
+          persistentVolumeClaim:
+            claimName: mysql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-write
+  namespace: webapp-stack
+  labels:
+    app: mysql
+    role: write
+spec:
+  type: ClusterIP
+  selector:
+    app: mysql
+    role: write                         # NEW: without this, writes could land on a read server!
+  ports:
+    - port: 3306
+      targetPort: 3306
