@@ -296,7 +296,9 @@ kubectl logs mysql-write-76f468c5d7-gz7j4 --previous
 /docker-entrypoint-initdb.d/01-setup.sh: line 13: docker_process_sql: command not found
 /docker-entrypoint-initdb.d/01-setup.sh: line 20: docker_process_sql: command not found
 ```
+The write server had no `webapp` database, only the system databases:
 
+![No database](screenshots/bug-1-no-database.png)
 ### Root cause
 
 The MySQL entrypoint handles a `.sh` file in `/docker-entrypoint-initdb.d/` in one of two ways:
