@@ -1,0 +1,12 @@
+# PodDisruptionBudget: limits VOLUNTARY disruptions (kubectl drain, node upgrades).
+# A drain waits instead of evicting the last ready app Pod. It does not help if a node crashes.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: webapp-api
+  namespace: {{ .Release.Namespace }}
+spec:
+  minAvailable: {{ .Values.app.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      app: webapp-api

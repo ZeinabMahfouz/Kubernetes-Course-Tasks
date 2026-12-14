@@ -1,0 +1,5 @@
+# Values for the dev environment: only what differs from charts/webapp-stack/values.yaml
+app:
+  image:
+    tag: task5
+  readinessPath: /ready       # task5 has /ready (checks both MySQL servers)

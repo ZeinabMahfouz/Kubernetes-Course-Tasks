@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webapp-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: webapp-api
+spec:
+  replicas: {{ .Values.app.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                 # add one new Pod at a time
+      maxUnavailable: 0           # never remove an old Pod before a new one is READY
+  selector:
+    matchLabels:
+      app: webapp-api
+  template:
+    metadata:
+      labels:
+        app: webapp-api
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: webapp-api
+          image: "{{ .Values.app.image.repository }}:{{ .Values.app.image.tag }}"
+          imagePullPolicy: {{ .Values.app.image.pullPolicy }}
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: webapp-config         # MYSQL_WRITE_HOST, MYSQL_READ_HOST, ...
+          env:
+            - name: APP_VERSION         # /api/info shows the tag that is deployed
+              value: {{ .Values.app.image.tag | quote }}
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: app-user
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: app-password
+          lifecycle:
+            preStop:                    # wait before SIGTERM: the Ingress stops sending requests first
+              exec:
+                command: ["sleep", "5"]
+          startupProbe:                 # holds liveness/readiness back until the app has booted
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:                # the process only, never the database
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:               # /ready = both MySQL servers answer
+            httpGet:
+              path: {{ .Values.app.readinessPath }}
+              port: 8000
+            periodSeconds: 5
+            failureThreshold: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webapp-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: webapp-api
+spec:
+  type: ClusterIP
+  selector:
+    app: webapp-api
+  ports:
+    - port: 80
+      targetPort: 8000
